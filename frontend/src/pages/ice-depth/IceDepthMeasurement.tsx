@@ -3,8 +3,12 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { apiEndpoints } from '../../lib/api';
 
-const GRID_ROWS = 6;
-const GRID_COLS = 10;
+// Grid configuration options (25, 35, 47 points)
+const GRID_CONFIGS = [
+  { points: 25, rows: 5, cols: 5, name: '25 Point Grid (5x5)' },
+  { points: 35, rows: 5, cols: 7, name: '35 Point Grid (5x7)' },
+  { points: 47, rows: 47, cols: 1, name: '47 Point Grid (Line)' },
+];
 
 interface MeasurementPoint {
   row: number;
@@ -14,21 +18,39 @@ interface MeasurementPoint {
 
 export default function IceDepthMeasurement() {
   const { profile } = useAuthStore();
-  const [measurements, setMeasurements] = useState<MeasurementPoint[]>(() => {
-    const points: MeasurementPoint[] = [];
-    for (let row = 0; row < GRID_ROWS; row++) {
-      for (let col = 0; col < GRID_COLS; col++) {
-        points.push({ row, col, depth: null });
-      }
-    }
-    return points;
-  });
+  const [selectedGrid, setSelectedGrid] = useState(GRID_CONFIGS[0]);
+  const [measurements, setMeasurements] = useState<MeasurementPoint[]>(() =>
+    initializeMeasurements(GRID_CONFIGS[0])
+  );
   const [selectedPoint, setSelectedPoint] = useState<{ row: number; col: number } | null>(null);
   const [inputDepth, setInputDepth] = useState('');
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const getPointIndex = (row: number, col: number) => row * GRID_COLS + col;
+  function initializeMeasurements(config: typeof GRID_CONFIGS[0]): MeasurementPoint[] {
+    const points: MeasurementPoint[] = [];
+    for (let row = 0; row < config.rows; row++) {
+      for (let col = 0; col < config.cols; col++) {
+        points.push({ row, col, depth: null });
+      }
+    }
+    return points;
+  }
+
+  const handleGridChange = (config: typeof GRID_CONFIGS[0]) => {
+    const confirmChange = measurements.some(m => m.depth !== null)
+      ? window.confirm('Changing grid size will clear all current measurements. Continue?')
+      : true;
+
+    if (confirmChange) {
+      setSelectedGrid(config);
+      setMeasurements(initializeMeasurements(config));
+      setSelectedPoint(null);
+      setInputDepth('');
+    }
+  };
+
+  const getPointIndex = (row: number, col: number) => row * selectedGrid.cols + col;
 
   const updateDepth = (row: number, col: number, depth: number | null) => {
     const newMeasurements = [...measurements];
@@ -49,9 +71,28 @@ export default function IceDepthMeasurement() {
       const depth = parseFloat(inputDepth);
       if (!isNaN(depth) && depth >= 0 && depth <= 5) {
         updateDepth(selectedPoint.row, selectedPoint.col, depth);
-        setInputDepth('');
-        setSelectedPoint(null);
+        // Auto-advance to next point
+        const nextRow = selectedPoint.row;
+        const nextCol = selectedPoint.col + 1;
+        if (nextCol < selectedGrid.cols) {
+          setSelectedPoint({ row: nextRow, col: nextCol });
+          const nextIndex = getPointIndex(nextRow, nextCol);
+          setInputDepth(measurements[nextIndex].depth?.toString() || '');
+        } else if (nextRow + 1 < selectedGrid.rows) {
+          setSelectedPoint({ row: nextRow + 1, col: 0 });
+          const nextIndex = getPointIndex(nextRow + 1, 0);
+          setInputDepth(measurements[nextIndex].depth?.toString() || '');
+        } else {
+          setInputDepth('');
+          setSelectedPoint(null);
+        }
       }
+    }
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleDepthSubmit();
     }
   };
 
@@ -72,6 +113,7 @@ export default function IceDepthMeasurement() {
       const measurementData = {
         organization_id: profile.organization_id,
         measured_by: profile.id,
+        grid_size: selectedGrid.points,
         measurements: measurements.map((m) => ({
           row: m.row,
           col: m.col,
@@ -87,7 +129,7 @@ export default function IceDepthMeasurement() {
       alert('Ice depth measurements saved successfully!');
 
       // Reset form
-      setMeasurements(measurements.map(m => ({ ...m, depth: null })));
+      setMeasurements(initializeMeasurements(selectedGrid));
       setNotes('');
     } catch (error: any) {
       console.error('Error saving measurements:', error);
@@ -127,15 +169,42 @@ export default function IceDepthMeasurement() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Ice Depth Measurement</h1>
           <p className="text-sm text-gray-600 mt-1">
-            Click on grid cells to enter ice depth measurements
+            Select grid size and enter ice depth measurements
           </p>
         </div>
-        <Link
-          to="/ice-depth/history"
-          className="btn-secondary px-4 py-2"
-        >
+        <Link to="/ice-depth/history" className="btn-secondary px-4 py-2">
           View History
         </Link>
+      </div>
+
+      {/* Grid Size Selector */}
+      <div className="card p-6">
+        <h2 className="text-lg font-semibold mb-4">Grid Configuration</h2>
+        <div className="grid md:grid-cols-3 gap-4">
+          {GRID_CONFIGS.map((config) => (
+            <button
+              key={config.points}
+              onClick={() => handleGridChange(config)}
+              className={`card p-4 text-left transition-all ${
+                selectedGrid.points === config.points
+                  ? 'ring-2 ring-primary-600 bg-primary-50'
+                  : 'hover:bg-gray-50'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-gray-900">{config.points} Points</p>
+                  <p className="text-sm text-gray-600">{config.name}</p>
+                </div>
+                {selectedGrid.points === config.points && (
+                  <div className="w-6 h-6 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs">
+                    ✓
+                  </div>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Progress and Stats */}
@@ -177,22 +246,33 @@ export default function IceDepthMeasurement() {
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Ice Rink Grid */}
         <div className="lg:col-span-2 card p-6">
-          <h2 className="text-lg font-semibold mb-4">Ice Surface Grid</h2>
-          <div className="bg-ice-50 p-4 rounded-lg">
-            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}>
+          <h2 className="text-lg font-semibold mb-4">
+            Ice Surface - {selectedGrid.name}
+          </h2>
+          <div className="bg-ice-50 p-4 rounded-lg overflow-auto max-h-[600px]">
+            <div className="grid gap-2" style={{
+              gridTemplateColumns: selectedGrid.cols === 1
+                ? '1fr'
+                : `repeat(${selectedGrid.cols}, minmax(0, 1fr))`
+            }}>
               {measurements.map((point) => (
                 <button
                   key={`${point.row}-${point.col}`}
                   onClick={() => handleCellClick(point.row, point.col)}
-                  className={`aspect-square rounded ${getDepthColor(point.depth)} border-2 ${
+                  className={`${selectedGrid.cols === 1 ? 'h-8' : 'aspect-square'} rounded ${getDepthColor(point.depth)} border-2 ${
                     selectedPoint?.row === point.row && selectedPoint?.col === point.col
                       ? 'border-primary-600 ring-2 ring-primary-300'
                       : 'border-gray-300'
-                  } hover:ring-2 hover:ring-primary-200 transition-all flex items-center justify-center text-xs font-semibold ${
+                  } hover:ring-2 hover:ring-primary-200 transition-all flex ${selectedGrid.cols === 1 ? 'flex-row justify-between px-3' : 'flex-col'} items-center justify-center text-xs font-semibold ${
                     point.depth !== null && point.depth < 1.0 ? 'text-white' : 'text-gray-700'
                   }`}
                 >
-                  {point.depth !== null && point.depth.toFixed(2)}
+                  <span className="text-[10px] text-gray-600">
+                    #{point.row * selectedGrid.cols + point.col + 1}
+                  </span>
+                  {point.depth !== null && (
+                    <span className="text-sm">{point.depth.toFixed(2)}"</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -236,7 +316,7 @@ export default function IceDepthMeasurement() {
                 <div>
                   <p className="text-sm text-gray-600">Selected Position</p>
                   <p className="text-lg font-semibold">
-                    Row {selectedPoint.row + 1}, Column {selectedPoint.col + 1}
+                    Point #{selectedPoint.row * selectedGrid.cols + selectedPoint.col + 1}
                   </p>
                 </div>
                 <div>
@@ -249,16 +329,20 @@ export default function IceDepthMeasurement() {
                     className="input mt-1"
                     value={inputDepth}
                     onChange={(e) => setInputDepth(e.target.value)}
+                    onKeyPress={handleKeyPress}
                     placeholder="1.25"
                     autoFocus
                   />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Press Enter to save and advance to next point
+                  </p>
                 </div>
                 <button
                   onClick={handleDepthSubmit}
                   className="btn-primary w-full"
                   disabled={!inputDepth}
                 >
-                  Save Measurement
+                  Save & Next
                 </button>
                 <button
                   onClick={() => {
@@ -272,7 +356,7 @@ export default function IceDepthMeasurement() {
               </div>
             ) : (
               <p className="text-sm text-gray-600">
-                Click on a grid cell to enter a depth measurement
+                Click on a grid point to enter a depth measurement
               </p>
             )}
           </div>

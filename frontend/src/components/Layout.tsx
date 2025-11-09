@@ -6,6 +6,11 @@ const navigation = [
   { name: 'Ice Depth', href: '/ice-depth', icon: '❄️' },
   { name: 'Incidents', href: '/incidents', icon: '⚠️' },
   { name: 'Checklists', href: '/checklists', icon: '✓' },
+  { name: 'Ice Ops', href: '/ice-operations', icon: '🏒' },
+  { name: 'Air Quality', href: '/air-quality', icon: '🌬️' },
+  { name: 'Refrigeration', href: '/refrigeration', icon: '🧊' },
+  { name: 'Staff', href: '/staff', icon: '👥' },
+  { name: 'Reports', href: '/reports', icon: '📈' },
 ];
 
 export default function Layout() {

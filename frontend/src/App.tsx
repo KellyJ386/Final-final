@@ -11,6 +11,11 @@ import IncidentDetail from './pages/incidents/IncidentDetail';
 import ChecklistDashboard from './pages/checklists/ChecklistDashboard';
 import ChecklistExecution from './pages/checklists/ChecklistExecution';
 import ChecklistTemplates from './pages/checklists/ChecklistTemplates';
+import IceOperations from './pages/ice-operations/IceOperations';
+import AirQualityLog from './pages/air-quality/AirQualityLog';
+import RefrigerationLog from './pages/refrigeration/RefrigerationLog';
+import StaffScheduling from './pages/staff/StaffScheduling';
+import ReportingAnalytics from './pages/reporting/ReportingAnalytics';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
@@ -56,6 +61,21 @@ function App() {
             <Route path="execute/:id" element={<ChecklistExecution />} />
             <Route path="templates" element={<ChecklistTemplates />} />
           </Route>
+
+          {/* Ice Operations Module */}
+          <Route path="ice-operations" element={<IceOperations />} />
+
+          {/* Air Quality Log Module */}
+          <Route path="air-quality" element={<AirQualityLog />} />
+
+          {/* Refrigeration Room Log Module */}
+          <Route path="refrigeration" element={<RefrigerationLog />} />
+
+          {/* Staff Scheduling Module */}
+          <Route path="staff" element={<StaffScheduling />} />
+
+          {/* Reporting & Analytics Module */}
+          <Route path="reports" element={<ReportingAnalytics />} />
         </Route>
 
         {/* Catch all */}
